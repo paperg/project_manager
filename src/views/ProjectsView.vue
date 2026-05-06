@@ -8,6 +8,8 @@ import {
   deleteProject,
   fetchProjects,
   joinProject,
+  removeProjectManager,
+  removeProjectMember,
   updateProject,
   type ProjectWritePayload
 } from '@/api/project'
@@ -23,7 +25,7 @@ const editingId = ref<string | null>(null)
 const form = reactive({
   name: '',
   description: '',
-  manager_id: ''
+  manager_ids: [] as string[]
 })
 
 const dialogTitle = computed(() => (editingId.value ? '编辑项目' : '添加项目'))
@@ -31,7 +33,7 @@ const dialogTitle = computed(() => (editingId.value ? '编辑项目' : '添加�
 function resetForm() {
   form.name = ''
   form.description = ''
-  form.manager_id = ''
+  form.manager_ids = []
 }
 
 async function loadData() {
@@ -61,7 +63,7 @@ async function openEdit(row: ProjectItem) {
   editingId.value = row.id
   form.name = row.name
   form.description = row.description
-  form.manager_id = row.manager_id
+  form.manager_ids = row.manager_ids?.length ? [...row.manager_ids] : (row.manager_id ? [row.manager_id] : [])
   if (authStore.isAdmin) {
     users.value = await fetchAllRegistryUsers()
   }
@@ -72,7 +74,7 @@ function formPayload(): ProjectWritePayload {
   return {
     name: form.name.trim(),
     description: form.description.trim(),
-    manager_id: form.manager_id
+    manager_ids: [...form.manager_ids]
   }
 }
 
@@ -81,8 +83,8 @@ async function onSaveProject() {
     ElMessage.warning('请填写项目名称')
     return
   }
-  if (!form.manager_id) {
-    ElMessage.warning('请选择项目管理人')
+  if (!form.manager_ids.length) {
+    ElMessage.warning('请至少选择一个项目负责人')
     return
   }
   const payload = formPayload()
@@ -112,6 +114,23 @@ async function onJoin(projectId: string) {
   await loadData()
 }
 
+async function onRemoveManager(row: ProjectItem, userId: string) {
+  if (!userId) return
+  const managerName = row.manager_names[row.manager_ids.indexOf(userId)] || userId
+  await ElMessageBox.confirm(`确认移除负责人「${managerName}」？`, '提示', { type: 'warning' })
+  await removeProjectManager(row.id, userId)
+  ElMessage.success('负责人已移除')
+  await loadData()
+}
+
+async function onRemoveMember(row: ProjectItem, userId: string) {
+  const memberName = row.member_names[row.member_ids.indexOf(userId)] || userId
+  await ElMessageBox.confirm(`确认移除成员「${memberName}」？`, '提示', { type: 'warning' })
+  await removeProjectMember(row.id, userId)
+  ElMessage.success('成员已移除')
+  await loadData()
+}
+
 function onDialogClosed() {
   editingId.value = null
   resetForm()
@@ -128,9 +147,31 @@ onMounted(loadData)
     <el-table :data="projects" border v-loading="loading">
       <el-table-column prop="name" label="项目名称" min-width="180" />
       <el-table-column prop="description" label="描述" min-width="220" />
-      <el-table-column prop="manager_name" label="项目管理人" width="160" />
+      <el-table-column label="负责人" min-width="220">
+        <template #default="{ row }">
+          <el-space wrap>
+            <el-tag
+              v-for="(name, idx) in (row.manager_names?.length ? row.manager_names : [row.manager_name])"
+              :key="`${row.id}-m-${(row.manager_ids?.length ? row.manager_ids[idx] : row.manager_id) || idx}`"
+              size="small"
+            >
+              {{ name }}
+            </el-tag>
+          </el-space>
+        </template>
+      </el-table-column>
       <el-table-column label="成员" min-width="220">
-        <template #default="{ row }">{{ row.member_names.join('、') }}</template>
+        <template #default="{ row }">
+          <el-space wrap>
+            <el-tag
+              v-for="(name, idx) in row.member_names"
+              :key="`${row.id}-u-${row.member_ids[idx]}`"
+              size="small"
+            >
+              {{ name }}
+            </el-tag>
+          </el-space>
+        </template>
       </el-table-column>
       <el-table-column label="操作" min-width="220" width="260">
         <template #default="{ row }">
@@ -139,6 +180,37 @@ onMounted(loadData)
               <el-button size="small" @click="openEdit(row)">编辑</el-button>
               <el-button size="small" type="danger" @click="onDelete(row)">删除</el-button>
             </template>
+            <el-dropdown v-if="authStore.isAdmin && (row.manager_ids?.length || row.manager_id)" trigger="click">
+              <el-button size="small">移除负责人</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item
+                    v-for="(managerName, idx) in (row.manager_names?.length ? row.manager_names : [row.manager_name])"
+                    :key="`${row.id}-rm-${(row.manager_ids?.length ? row.manager_ids[idx] : row.manager_id) || idx}`"
+                    @click="onRemoveManager(row, (row.manager_ids?.length ? row.manager_ids[idx] : row.manager_id) || '')"
+                  >
+                    {{ managerName }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+            <el-dropdown
+              v-if="authStore.isAdmin && row.member_ids.length"
+              trigger="click"
+            >
+              <el-button size="small">移除成员</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item
+                    v-for="(memberName, idx) in row.member_names"
+                    :key="`${row.id}-ru-${row.member_ids[idx]}`"
+                    @click="onRemoveMember(row, row.member_ids[idx])"
+                  >
+                    {{ memberName }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
             <el-button
               v-if="authStore.user && !row.member_ids.includes(authStore.user.id)"
               size="small"
@@ -164,7 +236,8 @@ onMounted(loadData)
         <el-form-item label="描述"><el-input v-model="form.description" type="textarea" /></el-form-item>
         <el-form-item label="项目管理人">
           <el-select
-            v-model="form.manager_id"
+            v-model="form.manager_ids"
+            multiple
             filterable
             clearable
             placeholder="从全部注册用户中选择"

@@ -14,7 +14,9 @@ async def scoped_project_ids(user: UserPublic) -> list[str] | None:
         return None
     db = get_database()
     if user.role == UserRole.PROJECT_MANAGER:
-        docs = await db.projects.find({"manager_id": user.id}, {"_id": 1}).to_list(length=2000)
+        docs = await db.projects.find(
+            {"$or": [{"manager_id": user.id}, {"manager_ids": user.id}]}, {"_id": 1}
+        ).to_list(length=2000)
         return [d["_id"] for d in docs]
     docs = await db.projects.find({"member_ids": user.id}, {"_id": 1}).to_list(length=2000)
     return [d["_id"] for d in docs]
@@ -50,5 +52,8 @@ async def user_can_use_project(user: UserPublic, project: dict) -> bool:
     if user.role == UserRole.ADMIN:
         return True
     if user.role == UserRole.PROJECT_MANAGER:
-        return project.get("manager_id") == user.id
+        manager_ids = [str(x) for x in (project.get("manager_ids") or []) if str(x)]
+        if not manager_ids and project.get("manager_id"):
+            manager_ids = [str(project.get("manager_id"))]
+        return user.id in manager_ids
     return user.id in project.get("member_ids", [])

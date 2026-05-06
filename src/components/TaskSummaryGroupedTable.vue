@@ -110,8 +110,12 @@ function cellModule(row: TaskItem) {
         min-width="200"
         align="center"
         header-align="center"
-        show-overflow-tooltip
-      />
+        class-name="description-cell"
+      >
+        <template #default="{ row }">
+          <div class="description-text">{{ row.description || '-' }}</div>
+        </template>
+      </el-table-column>
       <el-table-column label="状态" width="120" align="center" header-align="center" class-name="cell-nowrap">
         <template #default="{ row }">
           <el-tag>{{ formatTaskStatusLabel(row.status) }}</el-tag>
@@ -196,5 +200,14 @@ function cellModule(row: TaskItem) {
 }
 .grouped-task-table-wrapper :deep(td.cell-nowrap) {
   white-space: nowrap;
+}
+.grouped-task-table-wrapper :deep(td.description-cell .cell) {
+  white-space: normal;
+}
+.description-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
+  line-height: 1.5;
 }
 </style>

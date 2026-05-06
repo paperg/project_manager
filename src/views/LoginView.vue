@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { onMounted, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import axios from 'axios'
@@ -8,10 +8,11 @@ import { changePasswordByCredential, register } from '@/api/auth'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const LAST_LOGIN_KEY = 'last_login_credentials'
 
 const form = reactive({
-  username: 'admin',
-  password: 'admin123'
+  username: '',
+  password: ''
 })
 const registerForm = reactive({
   username: '',
@@ -27,6 +28,7 @@ const changePasswordForm = reactive({
 async function submit() {
   try {
     await authStore.doLogin(form)
+    localStorage.setItem(LAST_LOGIN_KEY, JSON.stringify({ username: form.username, password: form.password }))
     router.push('/dashboard')
     ElMessage.success('登录成功')
   } catch (error) {
@@ -74,6 +76,19 @@ async function submitChangePassword() {
     ElMessage.error('修改密码失败')
   }
 }
+
+onMounted(() => {
+  try {
+    const raw = localStorage.getItem(LAST_LOGIN_KEY)
+    if (!raw) return
+    const parsed = JSON.parse(raw) as { username?: string; password?: string }
+    form.username = parsed.username || ''
+    form.password = parsed.password || ''
+  } catch {
+    form.username = ''
+    form.password = ''
+  }
+})
 </script>
 
 <template>

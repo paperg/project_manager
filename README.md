@@ -11,6 +11,41 @@ pip install -r requirements.txt
 cp .env.example .env
 
 
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 9527
 npm install
 npm run dev
+
+## Deploy Scripts (backend serves frontend static files)
+
+Use scripts in `scripts/deploy/` to package, install service, and manage runtime.
+
+### 1) Build release package
+
+```bash
+./scripts/deploy/package.sh
+```
+
+Output is generated under `release/` as both a directory and `.tar.gz`.
+
+### 2) Install as systemd service
+
+```bash
+sudo ./scripts/deploy/install-services.sh /opt/project-manager
+```
+
+- First argument: install directory where release files are unpacked.
+- Second argument: package archive path (optional, default: latest in `release/`).
+- Backend port is configured by service env `PORT` (default `9527` in `install-services.sh`).
+- Service created:
+  - `project-manager-backend.service` (serves both `/api/*` and frontend pages)
+
+### 3) Service operations
+
+```bash
+./scripts/deploy/service.sh start
+./scripts/deploy/service.sh stop
+./scripts/deploy/service.sh restart
+./scripts/deploy/service.sh status
+./scripts/deploy/service.sh logs 300
+./scripts/deploy/service.sh follow
+```

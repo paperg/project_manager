@@ -37,7 +37,9 @@ async def get_current_user(token: str = Depends(oauth2_scheme)) -> UserPublic:
     except ValueError:
         role = UserRole.USER
     # DB role may lag behind project assignment; treat project managers like login() does.
-    if role == UserRole.USER and await db.projects.find_one({"manager_id": user_doc["_id"]}):
+    if role == UserRole.USER and await db.projects.find_one(
+        {"$or": [{"manager_id": user_doc["_id"]}, {"manager_ids": user_doc["_id"]}]}
+    ):
         role = UserRole.PROJECT_MANAGER
     return UserPublic(
         id=user_doc["_id"],
@@ -73,7 +75,9 @@ async def try_user_from_request(request: Request) -> UserPublic | None:
         role = UserRole(raw_role) if not isinstance(raw_role, UserRole) else raw_role
     except ValueError:
         role = UserRole.USER
-    if role == UserRole.USER and await db.projects.find_one({"manager_id": user_doc["_id"]}):
+    if role == UserRole.USER and await db.projects.find_one(
+        {"$or": [{"manager_id": user_doc["_id"]}, {"manager_ids": user_doc["_id"]}]}
+    ):
         role = UserRole.PROJECT_MANAGER
     return UserPublic(
         id=user_doc["_id"],
@@ -103,7 +107,9 @@ async def require_admin_or_project_manager(user: UserPublic = Depends(get_curren
     # Backward-compatible permission check: users who are configured as a
     # project manager in project data should also have manager-level access.
     db = get_database()
-    managed_project = await db.projects.find_one({"manager_id": user.id})
+    managed_project = await db.projects.find_one(
+        {"$or": [{"manager_id": user.id}, {"manager_ids": user.id}]}
+    )
     if managed_project:
         return user
 

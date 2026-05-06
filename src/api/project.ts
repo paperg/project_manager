@@ -9,7 +9,7 @@ export async function fetchProjects(): Promise<ProjectItem[]> {
 export type ProjectWritePayload = {
   name: string
   description: string
-  manager_id: string
+  manager_ids: string[]
 }
 
 export async function createProject(payload: ProjectWritePayload): Promise<ProjectItem> {
@@ -28,4 +28,14 @@ export async function deleteProject(projectId: string): Promise<void> {
 
 export async function joinProject(projectId: string): Promise<void> {
   await http.post(`/projects/${projectId}/join`)
+}
+
+export async function removeProjectManager(projectId: string, userId: string): Promise<ProjectItem> {
+  const { data } = await http.delete<ProjectItem>(`/projects/${projectId}/managers/${userId}`)
+  return data
+}
+
+export async function removeProjectMember(projectId: string, userId: string): Promise<ProjectItem> {
+  const { data } = await http.delete<ProjectItem>(`/projects/${projectId}/members/${userId}`)
+  return data
 }

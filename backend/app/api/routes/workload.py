@@ -104,7 +104,9 @@ def _task_to_brief(t: dict) -> WorkloadTaskBrief:
 @router.get("/team", response_model=TeamWorkloadResponse)
 async def team_workload(user: UserPublic = Depends(require_project_manager_only)) -> TeamWorkloadResponse:
     db = get_database()
-    projects = await db.projects.find({"manager_id": user.id}).to_list(length=2000)
+    projects = await db.projects.find(
+        {"$or": [{"manager_id": user.id}, {"manager_ids": user.id}]}
+    ).to_list(length=2000)
     project_ids = [p["_id"] for p in projects]
     if not project_ids:
         return TeamWorkloadResponse(days=[], member_ids=[], member_names=[], cells=[])

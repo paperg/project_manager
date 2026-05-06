@@ -43,6 +43,9 @@ export interface ProjectItem {
   id: string
   name: string
   description: string
+  manager_ids: string[]
+  manager_names: string[]
+  /** Legacy compatibility fields; backend keeps first manager mirrored here. */
   manager_id: string
   manager_name: string
   member_ids: string[]

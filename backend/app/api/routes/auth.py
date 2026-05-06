@@ -60,7 +60,9 @@ async def login(payload: LoginRequest) -> TokenResponse:
 
     effective_role = user_doc["role"]
     if effective_role != UserRole.ADMIN:
-        managed_project = await db.projects.find_one({"manager_id": user_doc["_id"]})
+        managed_project = await db.projects.find_one(
+            {"$or": [{"manager_id": user_doc["_id"]}, {"manager_ids": user_doc["_id"]}]}
+        )
         if managed_project:
             effective_role = UserRole.PROJECT_MANAGER
             if user_doc["role"] != UserRole.PROJECT_MANAGER:
@@ -194,7 +196,16 @@ async def update_user_name(
     )
     # Keep denormalized display fields in sync for other pages.
     await db.tasks.update_many({"owner_id": user_id}, {"$set": {"owner_name": new_name}})
-    await db.projects.update_many({"manager_id": user_id}, {"$set": {"manager_name": new_name}})
+    await db.projects.update_many(
+        {"manager_id": user_id},
+        {"$set": {"manager_name": new_name}},
+    )
+    if old_name != new_name:
+        await db.projects.update_many(
+            {"manager_ids": user_id},
+            {"$set": {"manager_names.$[name]": new_name}},
+            array_filters=[{"name": old_name}],
+        )
     if old_name != new_name:
         await db.projects.update_many(
             {"member_ids": user_id},

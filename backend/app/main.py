@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes.audit_logs import router as audit_logs_router
 from app.api.routes.auth import router as auth_router
@@ -63,6 +66,29 @@ app.include_router(project_router, prefix="/api/v1")
 app.include_router(task_router, prefix="/api/v1")
 app.include_router(workload_router, prefix="/api/v1")
 app.include_router(audit_logs_router, prefix="/api/v1")
+
+STATIC_DIST_DIR = Path(__file__).resolve().parents[1] / "static"
+STATIC_INDEX_FILE = STATIC_DIST_DIR / "index.html"
+
+if STATIC_DIST_DIR.exists():
+    assets_dir = STATIC_DIST_DIR / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    async def frontend_index():
+        return FileResponse(STATIC_INDEX_FILE)
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def frontend_spa_fallback(full_path: str):
+        if full_path.startswith("api/") or full_path == "health":
+            raise HTTPException(status_code=404, detail="Not Found")
+
+        target_path = STATIC_DIST_DIR / full_path
+        if target_path.is_file():
+            return FileResponse(target_path)
+
+        return FileResponse(STATIC_INDEX_FILE)
 
 
 @app.get("/health")
